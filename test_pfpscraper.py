@@ -1,6 +1,6 @@
-"""Self-check: `python test_discscraper.py`. No framework."""
+"""Self-check: `python test_pfpscraper.py`. No framework."""
 from PIL import Image
-import discscraper as d
+import pfpscraper as d
 
 
 def test_stamp_produces_distinct_images():
@@ -16,6 +16,8 @@ def test_targets():
     assert d.targets("friend7") == [("friend7.png", None)]
     # stamped user (friend13 is configured with A/B): two files
     assert d.targets("friend13") == [("friend13-A.png", "A"), ("friend13-B.png", "B")]
+    # main/global copy uses a -main suffix
+    assert d.targets("friend7", "-main") == [("friend7-main.png", None)]
 
 
 def test_hash_dedup():
