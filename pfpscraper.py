@@ -135,11 +135,28 @@ async def save_member(member: discord.Member, state: dict = STATE) -> bool:
         changed = False
 
         for kind, asset in sources(member):
-            if seen.get(kind) == asset.key:
-                continue
             day, current = OUT / kind / now.strftime("%y%m%d"), OUT / kind / "current"
             dirs = [day, current]  # dated history + always-latest mirror
             files = targets(slug)
+            if seen.get(kind) == asset.key:
+                # A newly configured stamp (or missing current file) needs a
+                # current copy even when the avatar itself has not changed.
+                missing = [(name, letter) for name, letter in files
+                           if not (current / name).exists()]
+                if not missing:
+                    continue
+                try:
+                    base = to_png(await fetch_bytes(asset))
+                except FETCH_ERRORS:
+                    log.exception("failed to restore %s (%s); will retry on next event", slug, kind)
+                    continue
+                current.mkdir(parents=True, exist_ok=True)
+                for name, letter in missing:
+                    (stamp(base, letter) if letter else base).save(current / name)
+                changed = True
+                log.info("restored missing current files for %s (%s): %s",
+                         slug, kind, [name for name, _ in missing])
+                continue
             # Only trust files already on disk when we've never tracked this kind
             # before (e.g. state.json was reset). If we *have* a prior hash for it,
             # a same-day second change means those files are stale leftovers from
