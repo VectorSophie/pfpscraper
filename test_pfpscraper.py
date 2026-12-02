@@ -8,16 +8,52 @@ def test_stamp_produces_distinct_images():
     a = d.stamp(base, "A").tobytes()
     b = d.stamp(base, "B").tobytes()
     assert a != base.tobytes(), "stamp did not alter the image"
-    assert a != b, "A and B stamps are identical"
+    c = d.stamp(base, "C").tobytes()
+    assert len({a, b, c}) == 3, "stamp variants are identical"
+    assert c != base.tobytes()
 
 
 def test_targets():
     # normal user: one plain file (date is the folder)
     assert d.targets("bitzy") == [("bitzy.png", None)]
-    # stamped user (swso is configured with A/B): two files
-    assert d.targets("swso") == [("swso-A.png", "A"), ("swso-B.png", "B")]
+    # stamped user (swys1 is configured with A/B/C): three files
+    assert d.targets("swys1") == [("swys1-A.png", "A"), ("swys1-B.png", "B"), ("swys1-C.png", "C")]
     # same-day re-change gets a time tag
     assert d.targets("bitzy", "-1230") == [("bitzy-1230.png", None)]
+
+
+def test_missing_stamp_same_hash():
+    import asyncio, io, tempfile, types
+    from pathlib import Path
+    from unittest.mock import patch
+
+    uid = next(uid for uid, slug in d.USERS.items() if slug == "swys1")
+    asset = types.SimpleNamespace(key="unchanged")
+    member = types.SimpleNamespace(id=int(uid), display_avatar=asset)
+    state = {uid: {"server": asset.key}}
+    base = Image.new("RGBA", (512, 512), (128, 128, 128, 255))
+    buf = io.BytesIO()
+    base.save(buf, "PNG")
+    async def fake_fetch(asset):
+        return buf.getvalue()
+
+    with tempfile.TemporaryDirectory() as root:
+        tmp = Path(root)
+        current = tmp / "server" / "current"
+        current.mkdir(parents=True)
+        for letter in ("A", "B"):
+            d.stamp(base, letter).save(current / f"swys1-{letter}.png")
+        before = {p.name: p.read_bytes() for p in current.iterdir()}
+        with patch.multiple(d, OUT=tmp, STATE_PATH=tmp / "state.json",
+                            SAVE_MAIN=False, fetch_bytes=fake_fetch):
+            async def run():
+                assert await d.save_member(member, state)
+                assert not await d.save_member(member, state)
+            asyncio.run(run())
+        assert (current / "swys1-C.png").is_file()
+        assert all((current / name).read_bytes() == data for name, data in before.items())
+        assert state[uid] == {"server": "unchanged"}
+        assert sorted(p.name for p in (tmp / "server").iterdir()) == ["current"]
 
 
 def test_multiple_changes_same_day():
@@ -72,5 +108,6 @@ def test_multiple_changes_same_day():
 if __name__ == "__main__":
     test_stamp_produces_distinct_images()
     test_targets()
+    test_missing_stamp_same_hash()
     test_multiple_changes_same_day()
     print("ok")
