@@ -1,6 +1,12 @@
 """Self-check: `python test_pfpscraper.py`. No framework."""
+from unittest.mock import patch
+
 from PIL import Image
 import pfpscraper as d
+
+# Fixed config so the tests don't depend on the local config.json.
+USERS = {"100000000000000001": "alice", "100000000000000002": "bob"}
+STAMPS = {"bob": ["A", "B", "C"]}
 
 
 def test_stamp_produces_distinct_images():
@@ -13,21 +19,22 @@ def test_stamp_produces_distinct_images():
     assert c != base.tobytes()
 
 
+@patch.multiple(d, USERS=USERS, STAMPS=STAMPS)
 def test_targets():
     # normal user: one plain file (date is the folder)
-    assert d.targets("friend7") == [("friend7.png", None)]
-    # stamped user (friend9 is configured with A/B/C): three files
-    assert d.targets("friend9") == [("friend9-A.png", "A"), ("friend9-B.png", "B"), ("friend9-C.png", "C")]
+    assert d.targets("alice") == [("alice.png", None)]
+    # stamped user (bob is configured with A/B/C): three files
+    assert d.targets("bob") == [("bob-A.png", "A"), ("bob-B.png", "B"), ("bob-C.png", "C")]
     # same-day re-change gets a time tag
-    assert d.targets("friend7", "-1230") == [("friend7-1230.png", None)]
+    assert d.targets("alice", "-1230") == [("alice-1230.png", None)]
 
 
+@patch.multiple(d, USERS=USERS, STAMPS=STAMPS)
 def test_missing_stamp_same_hash():
     import asyncio, io, tempfile, types
     from pathlib import Path
-    from unittest.mock import patch
 
-    uid = next(uid for uid, slug in d.USERS.items() if slug == "friend9")
+    uid = next(uid for uid, slug in d.USERS.items() if slug == "bob")
     asset = types.SimpleNamespace(key="unchanged")
     member = types.SimpleNamespace(id=int(uid), display_avatar=asset)
     state = {uid: {"server": asset.key}}
@@ -42,7 +49,7 @@ def test_missing_stamp_same_hash():
         current = tmp / "server" / "current"
         current.mkdir(parents=True)
         for letter in ("A", "B"):
-            d.stamp(base, letter).save(current / f"friend9-{letter}.png")
+            d.stamp(base, letter).save(current / f"bob-{letter}.png")
         before = {p.name: p.read_bytes() for p in current.iterdir()}
         with patch.multiple(d, OUT=tmp, STATE_PATH=tmp / "state.json",
                             SAVE_MAIN=False, fetch_bytes=fake_fetch):
@@ -50,7 +57,7 @@ def test_missing_stamp_same_hash():
                 assert await d.save_member(member, state)
                 assert not await d.save_member(member, state)
             asyncio.run(run())
-        assert (current / "friend9-C.png").is_file()
+        assert (current / "bob-C.png").is_file()
         assert all((current / name).read_bytes() == data for name, data in before.items())
         assert state[uid] == {"server": "unchanged"}
         assert sorted(p.name for p in (tmp / "server").iterdir()) == ["current"]

@@ -11,7 +11,7 @@ Event-driven (gateway), near-zero API cost: it only downloads an image when some
    ```
    DISCORD_TOKEN=your_token_here
    ```
-4. Edit `config.json`:
+4. Copy `config.example.json` to `config.json` (git-ignored) and edit it:
    - `output_dir` — where images go.
    - `users` — `{ "<discord_user_id>": "<slug>" }`. Only listed users are tracked.
    - `stamps` — optional `{ "<slug>": ["A", "B"] }` to save multiple copies with a letter stamped bottom-right (bold white, dark outline).

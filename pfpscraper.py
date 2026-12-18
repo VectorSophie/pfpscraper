@@ -23,7 +23,10 @@ logging.basicConfig(filename=HERE / "pfpscraper.log", level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(message)s",
                     encoding="utf-8")
 log = logging.getLogger("pfpscraper")
-CONFIG = json.loads((HERE / "config.json").read_text(encoding="utf-8"))
+CONFIG_PATH = HERE / "config.json"
+if not CONFIG_PATH.exists():  # fresh checkout: config.json is local-only
+    CONFIG_PATH = HERE / "config.example.json"
+CONFIG = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
 STATE_PATH = HERE / "state.json"
 OUT = Path(CONFIG["output_dir"])
 USERS = CONFIG["users"]              # {user_id: slug}

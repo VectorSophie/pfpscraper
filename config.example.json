@@ -1,0 +1,12 @@
+{
+  "output_dir": "/path/to/tierlist/pfps",
+  "guild_id": "000000000000000000",
+  "save_main": false,
+  "users": {
+    "100000000000000001": "alice",
+    "100000000000000002": "bob"
+  },
+  "stamps": {
+    "bob": ["A", "B", "C"]
+  }
+}
